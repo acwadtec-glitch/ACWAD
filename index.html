@@ -208,6 +208,10 @@ kbd{font-family:var(--mono);font-size:12px;border:1px solid var(--hair);backgrou
 .overlay.intro{z-index:11}
 @media (max-aspect-ratio:1/1){.ttl-hint{display:block}.ttl-gear2{display:block}.ttl-round{pointer-events:none}}
 @media (prefers-reduced-motion:reduce){#ttl-kb,.gl,.cl,.ttl-pill,.ttl-pill:after{animation:none}}
+#guide .ttl-card{border-color:rgba(39,214,197,.6);box-shadow:0 0 40px rgba(39,214,197,.3)}
+.gd-say{font-size:17px;line-height:1.8;color:#e8eefc;min-height:3.6em}
+.gd-btns{display:grid;gap:8px}
+#pz-guide{border-color:var(--cool);color:var(--cool)}
 .overlay.cine{background:none;backdrop-filter:none;pointer-events:auto;cursor:pointer;transition:opacity .8s}
 .overlay.cine.out{opacity:0}
 .cine .bar{position:absolute;left:0;right:0;height:0;background:#000;transition:height 1.2s ease-out}
@@ -329,7 +333,8 @@ kbd{font-family:var(--mono);font-size:12px;border:1px solid var(--hair);backgrou
         <div class="fb" id="pz-fb" hidden></div>
         <div class="row">
           <button class="btn" id="pz-hintbtn" type="button">تلميح (-25 نقطة)</button>
-          <button class="btn gold" id="pz-hintcoin" type="button">تلميح بـ 5 عملات</button>
+          <button class="btn" id="pz-guide" type="button">المرشد (مجاني)</button>
+          <button class="btn gold" id="pz-hintcoin" type="button">تلميح بـ 200 عملة</button>
           <button class="btn" id="pz-leave" type="button">ارجع</button>
           <button class="btn primary grow" id="pz-next" type="button" hidden>متابعة</button>
         </div>
@@ -383,6 +388,10 @@ kbd{font-family:var(--mono);font-size:12px;border:1px solid var(--hair);backgrou
         <button class="btn" id="in-skip" type="button">تخطي</button>
       </div>
     </div>
+  </div>
+
+  <div class="overlay top7" id="guide" role="dialog" aria-modal="true" aria-labelledby="gd-t">
+    <div class="ttl-card"><h2 id="gd-t">بيبو · المرشد</h2><div class="gd-say" id="gd-say"></div><div class="gd-btns" id="gd-btns"></div><button class="btn primary" id="gd-x" type="button">تمام</button></div>
   </div>
 
   <div class="overlay top9 splash show" id="splash" role="dialog" aria-modal="true" aria-labelledby="spl-title">
@@ -746,6 +755,7 @@ var SHOP=[
  {n:'سيّد العواصف',r:4,p:75000,vip:1,pk:[4.2,1.9],au:0x7fe8ff,z:1.18,sk:0xe8f4ff,skE:0x7fd8ff,hr:0xe8fbff,hs:'spike',tp:0x1f5f9a,gl:1,ts:'armor',tr:0xbff4ff,bt:0x123a66,sh:0xbff4ff,ey:0x7fffff,lt:0x7fe8ff,ac:['cape','staff','aura','wings'],wt:'fairy',wc:0x9ff4ff,cp:0x1f5f9a,oc:0xbff4ff},
  {n:'إمبراطور المجرة',r:5,p:200000,vip:1,pk:[5.5,3],au:0xff7bd5,z:1.35,sk:0xf2e9ff,skE:0xb89bff,mt:.5,hr:0xffffff,hs:'long',tp:0x2a1a6a,gl:1,ts:'robe',tr:0xff7bd5,bt:0x1a1050,sh:0xff7bd5,hg:'halo',eyes:'big',ey:0xff7bd5,lt:0xff7bd5,ac:['wings','aura','orb','staff'],wt:'fairy',wc:0xb89bff,oc:0xff7bd5}
 ];
+SHOP.forEach(function(d,i){if(i<50)d.p*=20});
 function makeChar(d,opt){
   opt=opt||{};
   var g=new THREE.Group(),al=d.al;
@@ -964,7 +974,7 @@ function dailyState(){
   var today=dayKey(new Date()),y=new Date(Date.now()-864e5),streak=1;
   if(o&&o.d===today)return{ready:false,streak:o.s};
   if(o&&o.d===dayKey(y))streak=Math.min(7,(o.s||0)+1);
-  return{ready:true,streak:streak,reward:10*streak};
+  return{ready:true,streak:streak,reward:500*streak};
 }
 function claimDaily(){
   var st=dailyState();if(!st.ready)return 0;
@@ -1030,7 +1040,7 @@ function spawnCoins(L,aisles){
       var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:gtex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:big?.95:.7}));
       sp.scale.set(2.2*s,2.2*s,1);cg.add(sp);
       worldGroup.add(cg);
-      coins.push({g:cg,x:x,z:z,v:big?5:1,ph:Math.random()*6.28});
+      coins.push({g:cg,x:x,z:z,v:big?1000:200,ph:Math.random()*6.28});
       placed=true;
     }
   }
@@ -1049,6 +1059,152 @@ function collectCoins(now){
 }
 function spinCoins(t){
   for(var i=0;i<coins.length;i++){var c=coins[i];c.g.rotation.y=t*3+c.ph;c.g.position.y=1.15+Math.sin(t*2.4+c.ph)*.12}
+}
+
+
+/* ---------- guide robot (every server) + companion bird ---------- */
+var GUIDE={g:null,x:0,z:0,open:false,tag:null,q:null};
+var GTIPS=['المتغير زي صندوق بتحط فيه قيمة وتسميه باسم.','الـ if بتختار بين طريقين: لو الشرط صح تنفّذ الأول، وغير كده تنفّذ التاني.','الـ for loop بتكرر نفس الكود كذا مرة من غير ما تكتبه كذا مرة.','الفهرس في المصفوفات بيبدأ من 0 مش من 1.','العلامة == بتقارن، لكن = بتحط قيمة.','الضرب والقسمة بيتحسبوا قبل الجمع والطرح.','علامة % بتجيب الباقي من القسمة.','الدالة (function) كود متسمّي تقدر تناديه أكتر من مرة.','النص (string) بيتحط بين علامات تنصيص، والرقم لأ.','true و false هما القيمتان المنطقيتان.','الـ && معناها "و" والـ || معناها "أو".','لما تتوه في الكود، اطبع القيم بـ console.log وشوف بيحصل إيه.','الـ bug هو خطأ في الكود، ودور عليه سطر سطر.','الـ HTML بيبني شكل الصفحة والـ CSS بيزوّقها والـ JavaScript بيخليها تتحرك.','قاعدة البيانات بتحفظ المعلومات، والـ SQL بتسأل عنها.','الأقواس {} بتحدد بداية ونهاية الكتلة بتاعة الكود.','التعليق (comment) بيتكتب عشان البني آدم، والكمبيوتر بيتجاهله.','الـ API طريقة بتخلي برنامجين يتكلموا مع بعض.','الـ Git بيحفظ نسخ من شغلك وتقدر ترجع لأي نسخة.','اكتب الكود في خطوات صغيرة وجرّب كل خطوة.'];
+function guideNear(){return !!GUIDE.g&&Math.hypot(GUIDE.x-hero.position.x,GUIDE.z-hero.position.z)<3.6}
+function buildGuide(aisles){
+  GUIDE.g=null;GUIDE.tag=null;
+  var R=S.R,pos=null,tries,i,x,z;
+  for(tries=0;tries<200&&!pos;tries++){
+    var zc=aisles[Math.floor(Math.random()*aisles.length)];
+    x=(Math.random()*2-1)*Math.min(14,R-6);z=zc+(Math.random()*2-1)*2;
+    var d=Math.hypot(x,z);if(d<4||d>16)continue;
+    var bad=false;
+    for(i=0;i<obstacles.length&&!bad;i++){var o=obstacles[i];if(Math.abs(x-o.x)<o.hw+1.3&&Math.abs(z-o.z)<o.hd+1.3)bad=true}
+    for(i=0;i<terminals.length&&!bad;i++)if(Math.hypot(terminals[i].x-x,terminals[i].z-z)<4)bad=true;
+    if(portal&&Math.hypot(portal.x-x,portal.z-z)<5)bad=true;
+    if(!bad)pos=[x,z];
+  }
+  if(!pos)pos=[3.5,-3.5];
+  var g=new THREE.Group();g.position.set(pos[0],0,pos[1]);
+  function M(c,e,ei){return new THREE.MeshStandardMaterial({color:c,emissive:e||0,emissiveIntensity:ei||.3,roughness:.45,metalness:.55})}
+  var body=new THREE.Mesh(new THREE.BoxGeometry(.95,1,.7),M(0x27d6c5,0x0a5a55,.35));body.position.y=1.25;g.add(body);
+  var panel=new THREE.Mesh(new THREE.BoxGeometry(.5,.32,.05),new THREE.MeshBasicMaterial({color:0xffb02e}));panel.position.set(0,1.25,.37);g.add(panel);
+  var head=new THREE.Mesh(new THREE.BoxGeometry(.85,.62,.65),M(0xdfe9ff,0x223355,.15));head.position.y=2.1;g.add(head);
+  var eg=new THREE.BoxGeometry(.18,.18,.05),em=new THREE.MeshBasicMaterial({color:0x35e0ff});
+  [-.2,.2].forEach(function(ex){var e=new THREE.Mesh(eg,em);e.position.set(ex,2.14,.34);g.add(e)});
+  var ant=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,.35,6),M(0x8a97ad));ant.position.y=2.58;g.add(ant);
+  var bulb=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),new THREE.MeshBasicMaterial({color:0xffb02e}));bulb.position.y=2.78;g.add(bulb);
+  var armG=new THREE.BoxGeometry(.2,.7,.22),am=M(0x1f9d92,0x063a36,.3);
+  var aL=new THREE.Mesh(armG,am);aL.position.set(-.62,1.25,0);g.add(aL);
+  var aR=new THREE.Mesh(armG,am);aR.position.set(.62,1.25,0);g.add(aR);
+  var base=new THREE.Mesh(new THREE.ConeGeometry(.45,.6,12),M(0x2b3550,0x103060,.5));base.rotation.x=Math.PI;base.position.y=.45;g.add(base);
+  var ring=new THREE.Mesh(new THREE.TorusGeometry(.62,.04,8,30),new THREE.MeshBasicMaterial({color:0x35e0ff,transparent:true,opacity:.7}));ring.rotation.x=Math.PI/2;ring.position.y=.12;g.add(ring);
+  g.scale.setScalar(1.25);
+  var tag=makeTag();drawTag(tag,'بيبو · المرشد');tag.sp.scale.set(2.3,.58,1);tag.sp.position.y=3.05;g.add(tag.sp);
+  var bc=document.createElement('canvas');bc.width=96;bc.height=96;var bx=bc.getContext('2d');
+  bx.fillStyle='#ffb02e';bx.beginPath();bx.arc(48,48,40,0,7);bx.fill();bx.fillStyle='#1c1200';bx.font='700 64px Tajawal, sans-serif';bx.textAlign='center';bx.textBaseline='middle';bx.fillText('؟',48,52);
+  var bub=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(bc),transparent:true,depthWrite:false}));bub.scale.set(.8,.8,1);bub.position.y=3.65;g.add(bub);
+  worldGroup.add(g);obstacles.push({x:pos[0],z:pos[1],hw:.8,hd:.8});
+  GUIDE.g=g;GUIDE.x=pos[0];GUIDE.z=pos[1];GUIDE.tag=tag;GUIDE.q=bub;GUIDE.ring=ring;GUIDE.bulb=bulb;GUIDE.aL=aL;GUIDE.aR=aR;
+}
+function guideTick(dt,t){
+  var g=GUIDE.g;if(!g)return;
+  g.visible=S.mode!=='menu';
+  g.position.y=Math.sin(t*2)*.08;
+  var dx=hero.position.x-GUIDE.x,dz=hero.position.z-GUIDE.z,ty=Math.atan2(dx,dz),d=ty-g.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));
+  g.rotation.y+=d*Math.min(1,dt*3);
+  GUIDE.q.position.y=3.65+Math.sin(t*3)*.1;GUIDE.q.visible=!GUIDE.open;
+  GUIDE.ring.material.opacity=.45+Math.sin(t*3)*.25;
+  GUIDE.bulb.scale.setScalar(1+Math.sin(t*5)*.25);
+  var near=guideNear();GUIDE.aR.rotation.z=near?-.5+Math.sin(t*7)*.35:0;
+}
+function dirWord(tx,tz){
+  var dx=tx-hero.position.x,dz=tz-hero.position.z,s=Math.sin(camYaw),c=Math.cos(camYaw);
+  var sx=dx*c-dz*s,sy=dx*(-s)+dz*(-c),a=Math.atan2(sx,sy)*180/Math.PI,w;
+  if(Math.abs(a)<35)w='قدامك';else if(Math.abs(a)>145)w='وراك';else if(a>0)w=(Math.abs(a)<75?'قدامك ناحية اليمين':'على يمينك');else w=(Math.abs(a)<75?'قدامك ناحية الشمال':'على شمالك');
+  return w+' بحوالي '+Math.round(Math.hypot(dx,dz))+' متر';
+}
+function openGuide(){
+  if(S.mode!=='play')return;
+  GUIDE.open=true;S.mode='guide';resetKeys();
+  gdSay('أهلًا! أنا بيبو المرشد. اسألني عن أي حاجة مش فاهمها.');
+  var b=$('gd-btns');b.textContent='';
+  function add(txt,fn){var x=document.createElement('button');x.type='button';x.className='btn';x.textContent=txt;x.addEventListener('click',fn);b.appendChild(x)}
+  add('فين أقرب جهاز؟',function(){
+    var tg=null,best=1e9;terminals.forEach(function(t){if(t.solved)return;var d=Math.hypot(t.x-hero.position.x,t.z-hero.position.z);if(d<best){best=d;tg=t}});
+    if(tg)gdSay('أقرب جهاز لسه ما اتحلّش '+dirWord(tg.x,tg.z)+'. اتبع السهم اللي فوق.');
+    else gdSay('كل الأجهزة اتحلّت! روح للبوابة.');
+  });
+  add('فين البوابة؟',function(){
+    if(!portal){gdSay('مش لاقي بوابة.');return}
+    gdSay('البوابة '+dirWord(portal.x,portal.z)+'. '+(S.portalOpen?'وهي مفتوحة، ادخلها!':'بس لسه مقفولة، حلّ كل الأجهزة الأول ('+S.solved+' من '+S.total+').'));
+  });
+  add('إزاي أجمع عملات؟',function(){gdSay('كل عملة دهب في القاعة بـ 200 عملة، والعملة الكبيرة بـ 1000. وكل إجابة صح بتديك هدية 50 عملة، وكل سيرفر بتخلّصه بـ 500.')});
+  add('مساعدة في الأسئلة',function(){gdSay(S.guideUsed?'استخدمت مساعدتي المجانية في السيرفر ده. هتتجدد في السيرفر الجاي.':'جوه أي جهاز هتلاقي زرار "المرشد" فيه مساعدة مجانية واحدة في كل سيرفر، من غير ما تخسر نقط.')});
+  add('معلومة برمجة',function(){gdSay('معلومة: '+GTIPS[Math.floor(Math.random()*GTIPS.length)])});
+  $('guide').classList.add('show');
+  setTimeout(function(){$('gd-x').focus()},30);
+}
+function gdSay(t){$('gd-say').textContent=t}
+function closeGuide(){
+  GUIDE.open=false;$('guide').classList.remove('show');
+  if(S.mode==='guide'){S.mode='play';resetKeys()}
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+}
+$('gd-x').addEventListener('click',closeGuide);
+$('guide').addEventListener('click',function(e){if(e.target===this)closeGuide()});
+function guideHelp(){
+  if(S.answered||S.booting||S.guideUsed||!S.pz)return;
+  S.guideUsed=1;
+  if(!S.hint){S.hint=true;S.hintPaid=true}
+  $('pz-hintbtn').disabled=true;$('pz-hintcoin').disabled=true;$('pz-guide').disabled=true;$('pz-guide').textContent='المرشد (استخدمتها)';
+  var h=$('pz-hint'),txt;
+  if(S.pz.kind==='mcq'){
+    var vis=[];for(var i=0;i<optsEl.children.length;i++){var o=optsEl.children[i];if(i!==S.correctPos&&!o.disabled)vis.push(o)}
+    shuffle(vis).slice(0,2).forEach(function(b){b.disabled=true;b.style.visibility='hidden'});
+    txt='بيبو: شلت لك اتنين اختيارين غلط. فكّر في الباقي.'+(S.pz.hint?(' '+S.pz.hint):'');
+  }else txt='بيبو: '+(S.pz.hint||'خد وقتك وحلها على خطوات.');
+  h.textContent=txt;h.hidden=false;
+}
+$('pz-guide').addEventListener('click',guideHelp);
+
+var BIRD={g:null,wl:null,wr:null,still:0,t:0,fly:1,lx:0,lz:0,lastChirp:0};
+function makeBird(){
+  var g=new THREE.Group();
+  function M(c,e){return new THREE.MeshStandardMaterial({color:c,emissive:e||0,emissiveIntensity:.3,roughness:.6})}
+  var body=new THREE.Mesh(new THREE.SphereGeometry(.2,14,10),M(0x35a7ff,0x0a3a70));body.scale.set(1,.85,1.35);g.add(body);
+  var belly=new THREE.Mesh(new THREE.SphereGeometry(.15,12,8),M(0xfff1c8));belly.position.set(0,-.07,.07);belly.scale.set(1,.8,1.2);g.add(belly);
+  var head=new THREE.Mesh(new THREE.SphereGeometry(.13,12,10),M(0x35a7ff,0x0a3a70));head.position.set(0,.14,.24);g.add(head);
+  var beak=new THREE.Mesh(new THREE.ConeGeometry(.045,.13,6),M(0xffb02e,0x663300));beak.rotation.x=Math.PI/2;beak.position.set(0,.13,.38);g.add(beak);
+  var ey=new THREE.SphereGeometry(.03,8,6),emat=new THREE.MeshBasicMaterial({color:0x0a0a14});
+  [-.06,.06].forEach(function(x){var e=new THREE.Mesh(ey,emat);e.position.set(x,.18,.33);g.add(e)});
+  var tail=new THREE.Mesh(new THREE.BoxGeometry(.12,.025,.28),M(0x1d6fc4));tail.position.set(0,.03,-.34);tail.rotation.x=.25;g.add(tail);
+  var wg=new THREE.BoxGeometry(.34,.025,.2),wm=M(0x1d8fe8,0x0a3a70);
+  function wing(s){var p=new THREE.Group();p.position.set(s*.17,.07,0);var w=new THREE.Mesh(wg,wm);w.position.x=s*.17;p.add(w);g.add(p);return p}
+  BIRD.wl=wing(-1);BIRD.wr=wing(1);
+  g.scale.setScalar(1.6);g.visible=false;scene.add(g);BIRD.g=g;
+}
+function birdTick(dt,t){
+  if(!hero)return;
+  if(!BIRD.g)makeBird();
+  var g=BIRD.g,sc=Math.max(1,hero.scale?hero.scale.y:1),m=S.mode;
+  g.visible=(m==='play'||m==='puzzle'||m==='guide'||(m==='menu'&&!PREV.on));
+  if(!g.visible)return;
+  var moving=Math.hypot(hero.position.x-BIRD.lx,hero.position.z-BIRD.lz)>.01;
+  BIRD.lx=hero.position.x;BIRD.lz=hero.position.z;
+  if(moving||m==='menu')BIRD.still=0;else BIRD.still+=dt;
+  var perch=BIRD.still>1.4,ry=hero.rotation.y,fx=Math.sin(ry),fz=Math.cos(ry),rx=Math.cos(ry),rz=-Math.sin(ry),tx,ty,tz;
+  if(perch){tx=hero.position.x+rx*.55*sc;tz=hero.position.z+rz*.55*sc;ty=2.55*sc+.1}
+  else{
+    var a=t*1.6;
+    tx=hero.position.x-fx*1.3+rx*Math.sin(a)*1.1;tz=hero.position.z-fz*1.3+rz*Math.sin(a)*1.1;
+    ty=(2.9+Math.sin(t*2.7)*.35)*sc;
+  }
+  var dx=tx-g.position.x,dz=tz-g.position.z,dy=ty-g.position.y,dist=Math.hypot(dx,dz);
+  if(dist>14){g.position.set(tx,ty,tz);dx=dz=dy=0;dist=0}
+  var k=Math.min(1,dt*(perch?5:3.2));
+  g.position.x+=dx*k;g.position.z+=dz*k;g.position.y+=dy*k;
+  var flying=!perch||dist>.25;
+  var tgt=(dist>.15)?Math.atan2(dx,dz):ry,da=tgt-g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));g.rotation.y+=da*Math.min(1,dt*6);
+  var fl=flying?Math.sin(t*26)*.9:Math.sin(t*2)*.04;
+  BIRD.wl.rotation.z=fl+(flying?0:.25);BIRD.wr.rotation.z=-fl-(flying?0:.25);
+  g.rotation.z=flying?Math.sin(t*3)*.08:0;
+  if(m==='play'&&perch&&t-BIRD.lastChirp>9&&Math.random()<dt*.15){BIRD.lastChirp=t;sfx('chirp')}
 }
 
 /* ---- shop screen ---- */
@@ -1691,7 +1847,7 @@ function buildLevel(i){
   var rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.BufferAttribute(arr,3));
   rain=new THREE.Points(rg,new THREE.PointsMaterial({color:line,size:.4,transparent:true,opacity:.95,depthWrite:false}));
   rain.frustumCulled=false;worldGroup.add(rain);
-  vipStatues=[];buildVip();
+  vipStatues=[];buildVip();buildGuide(aisles);
   spawnCoins(L,aisles);
 }
 
@@ -1731,6 +1887,7 @@ function sfx(k){
   else if(k==='bad'){tone(150,.32,'sawtooth',.05)}
   else if(k==='portal'){[523,659,784,1047].forEach(function(f,i){tone(f,.26,'triangle',.06,i*.1)})}
   else if(k==='open'){tone(440,.08,'square',.03)}
+  else if(k==='chirp'){tone(2300,.06,'sine',.035);tone(2900,.08,'sine',.035,.08);tone(2500,.06,'sine',.03,.17)}
   else if(k==='coin'){tone(1320,.08,'square',.035);tone(1760,.14,'square',.035,.07)}
 }
 var humG=null;
@@ -1926,7 +2083,7 @@ function ttlAch(){
   var prem=own.some(function(i){return PREM.indexOf(i)>=0});
   var list=[
     ['أول سيرفر تخلّصه',reach>=1],['فتحت نوفا (٣ سيرفرات)',reach>=3],['١٠ سيرفرات',reach>=10],
-    ['٢٥ سيرفر',reach>=25],['كل الـ٥٠ سيرفر',reach>=50],['معاك ١٠٠ عملة',coins>=100],
+    ['٢٥ سيرفر',reach>=25],['كل الـ٥٠ سيرفر',reach>=50],['معاك ١٠٠٠٠ عملة',coins>=10000],
     ['اشتريت أول شخصية',own.length>0],['اشتريت شخصية مميزة',prem],['سكور عالي ١٠٠٠+',best>=1000]
   ];
   var n=0;list.forEach(function(a){if(a[1])n++;d.appendChild(ttlRow(a[0],a[1]))});
@@ -2043,7 +2200,7 @@ function showMenu(){
     stat:b?('أفضل نتيجة: '+b):'',keys:true,lb:!window.__OFFLINE__,btn:window.__OFFLINE__?'ابدأ اللعب':'العب أونلاين',onClick:function(){S.online=window.__OFFLINE__?false:!!NET.room;S.score=0;startHum();warpTo(startFrom(),true)},btn2:window.__OFFLINE__?'':'العب أوفلاين',onClick2:function(){S.online=false;S.score=0;startHum();warpTo(startFrom(),true)}});
 }
 function startLevel(i,keep){
-  S.level=i;S.levelStartScore=S.score;S.energy=3;S.solved=0;S.near=null;S.lvlCoins=0;S.fin=0;S.raceFirst=null;
+  S.level=i;S.levelStartScore=S.score;S.energy=3;S.solved=0;S.near=null;S.lvlCoins=0;S.guideUsed=0;S.fin=0;S.raceFirst=null;
   buildLevel(i);
   S.total=terminals.length;
   if(S.online)netJoin(i);else netLeave();
@@ -2057,10 +2214,10 @@ function startLevel(i,keep){
 }
 function gameOver(){
   var keep=S.score;S.score=S.levelStartScore;
-  var can=getCoins()>=20;
-  showScreen({kicker:'ENERGY: 0',title:'السيستم <span>وقع</span>',text:'الطاقة خلصت. هنرجع لأول المرحلة بنقاطك اللي قبلها'+(can?'، أو تكمّل مكانك بـ 20 عملة.':'.'),btn:'حاول تاني',onClick:function(){startLevel(S.level)},
-    btn2:can?'كمّل بـ 20 عملة':'',onClick2:can?function(){
-      addCoins(-20);S.score=keep;S.energy=3;hideScreen();S.mode='play';app.setAttribute('data-mode','play');resetKeys();hud();
+  var can=getCoins()>=1000;
+  showScreen({kicker:'ENERGY: 0',title:'السيستم <span>وقع</span>',text:'الطاقة خلصت. هنرجع لأول المرحلة بنقاطك اللي قبلها'+(can?'، أو تكمّل مكانك بـ 1000 عملة.':'.'),btn:'حاول تاني',onClick:function(){startLevel(S.level)},
+    btn2:can?'كمّل بـ 1000 عملة':'',onClick2:can?function(){
+      addCoins(-1000);S.score=keep;S.energy=3;hideScreen();S.mode='play';app.setAttribute('data-mode','play');resetKeys();hud();
       S.flash='رجعت بطاقة كاملة.';S.flashUntil=performance.now()+2500;
     }:null});
 }
@@ -2068,12 +2225,12 @@ function levelDone(){
   S.raceMsg='';
   if(S.online&&NET.named){
     var others=Object.keys(REM).length;
-    if(others>0&&S.raceFirst===null){S.raceFirst='me';addCoins(25);S.lvlCoins=(S.lvlCoins||0)+25;S.raceMsg='فزت بالسباق وخدت 25 عملة زيادة!'}
+    if(others>0&&S.raceFirst===null){S.raceFirst='me';addCoins(1000);S.lvlCoins=(S.lvlCoins||0)+1000;S.raceMsg='فزت بالسباق وخدت 1000 عملة زيادة!'}
     else if(others>0&&typeof S.raceFirst==='string'&&S.raceFirst!=='me')S.raceMsg=S.raceFirst+' سبقك في السيرفر ده.';
     S.fin=1;sendPresence(true);
   }
   var newNova=false;if(S.level>=2&&!novaUnlocked()){unlockNova();newNova=true;S.novaNew=true}
-  sfx('portal');saveBest(S.score);pushScore(S.level+1);setReach(S.level+1);addCoins(10);S.lvlCoins=(S.lvlCoins||0)+10;
+  sfx('portal');saveBest(S.score);pushScore(S.level+1);setReach(S.level+1);addCoins(500);S.lvlCoins=(S.lvlCoins||0)+500;
   if(S.level>=LEVELS.length-1){
     var fresh=false;
     var r=S.score/MAXSCORE,rank=r>=.85?'أسطورة الأكواد':r>=.65?'مهندس برمجيات':r>=.4?'مبرمج شاطر':'مبتدئ واعد';
@@ -2164,7 +2321,8 @@ function openPuzzle(t){
   fbEl.hidden=true;$('pz-hint').hidden=true;
   $('pz-next').hidden=true;$('pz-leave').hidden=false;
   $('pz-hintbtn').hidden=false;$('pz-hintbtn').disabled=false;S.hintPaid=false;
-  var hc=$('pz-hintcoin');hc.hidden=false;hc.disabled=getCoins()<5;
+  var pg=$('pz-guide');pg.hidden=!GUIDE.g;pg.disabled=!!S.guideUsed;pg.textContent=S.guideUsed?'المرشد (استخدمتها)':'المرشد (مجاني)';
+  var hc=$('pz-hintcoin');hc.hidden=false;hc.disabled=getCoins()<200;
   optsEl.innerHTML='';
   if(p.kind==='mcq'){
     optsEl.hidden=false;$('pz-num').hidden=true;
@@ -2231,7 +2389,8 @@ function finish(ok){
   if(ok){
     var base=100*S.cur.tier,bonus=Math.max(0,40-Math.floor(el)),award=Math.max(10,base+bonus-((S.hint&&!S.hintPaid)?25:0));
     S.score+=award;S.solved++;markSolved(S.cur);
-    head='صح! +'+award+' نقطة';sfx('ok');
+    addCoins(50);S.lvlCoins=(S.lvlCoins||0)+50;coinPulse();
+    head='صح! +'+award+' نقطة · هدية +50 عملة';sfx('ok');sfx('chirp');
   }else{
     S.energy--;head='إجابة غلط';sfx('bad');
     if(p.kind==='num')extra='الإجابة الصح: '+p.ans+'. ';
@@ -2241,7 +2400,7 @@ function finish(ok){
   var b=document.createElement('b');b.textContent=head;fbEl.appendChild(b);
   fbEl.appendChild(document.createTextNode(extra+(p.e||'')));
   fbEl.hidden=false;
-  $('pz-hintbtn').hidden=true;$('pz-hintcoin').hidden=true;$('pz-leave').hidden=true;$('pz-hint').hidden=true;
+  $('pz-hintbtn').hidden=true;$('pz-hintcoin').hidden=true;$('pz-guide').hidden=true;$('pz-leave').hidden=true;$('pz-hint').hidden=true;
   var nx=$('pz-next');nx.hidden=false;
   nx.textContent=(S.energy<=0)?'كمّل':'متابعة';
   setTimeout(function(){nx.focus()},30);
@@ -2259,7 +2418,7 @@ $('pz-check').addEventListener('click',answerNum);
 $('pz-leave').addEventListener('click',leavePuzzle);
 function useHint(paid){
   if(S.answered||S.hint)return;
-  if(paid){if(getCoins()<5)return;addCoins(-5);S.hintPaid=true}
+  if(paid){if(getCoins()<200)return;addCoins(-200);S.hintPaid=true}
   S.hint=true;$('pz-hintbtn').disabled=true;$('pz-hintcoin').disabled=true;
   var h=$('pz-hint');
   if(S.pz.kind==='mcq'){
@@ -2281,6 +2440,7 @@ function resetKeys(){K.up=K.down=K.left=K.right=0;K.run=0}
 window.addEventListener('keydown',function(e){
   if(SPL.on){if(TTL.modal){if(e.key==='Escape'||e.key==='Enter'){e.preventDefault();ttlClose()}return}if(REG.on||INTRO.on)return;if(e.key==='Enter'||e.key===' '){e.preventDefault();$('spl-go').click()}return}
   if(CINE.on){if(e.key==='Enter'||e.key===' '||e.key==='Escape'){e.preventDefault();endCine()}return}
+  if(GUIDE.open){if(e.key==='Escape'||e.key==='Enter'){e.preventDefault();closeGuide()}return}
   if(PREV.on){if(e.key==='Escape'){if(SHUI.on)closeShop();else closePrev()}return}
   if(REG.on){
     if(e.key==='Enter'&&e.target&&e.target.tagName==='INPUT'){e.preventDefault();$('reg-go').click()}
@@ -2339,6 +2499,7 @@ cv.addEventListener('pointermove',function(e){if(e.pointerId===dragId){camYaw-=(
 function interact(){
   if(S.mode!=='play')return;
   if(S.near)openPuzzle(S.near);
+  else if(guideNear())openGuide();
 }
 
 /* ---------- simulation ---------- */
@@ -2379,13 +2540,14 @@ function update(dt){
     var dd=Math.hypot(t.x-hero.position.x,t.z-hero.position.z);
     if(dd<nd){nd=dd;near=t}
   }
-  S.near=near;
+  S.near=near;S.gnear=!near&&guideNear();
   var now=performance.now();
   collectCoins(now);
   if(S.portalOpen&&portal&&Math.hypot(portal.x-hero.position.x,portal.z-hero.position.z)<2.8){levelDone();return}
 
   var txt='',showAct=false,vs=null;
   if(near){txt=isTouch?'اضغط "تفاعل" لفتح الجهاز':'اضغط E لفتح الجهاز';showAct=true}
+  else if(S.gnear){txt=isTouch?'اضغط "تفاعل" عشان تكلّم بيبو المرشد':'اضغط E عشان تكلّم بيبو المرشد';showAct=true}
   else if((vs=nearStatue())){var vd=SHOP[vs.id];txt=ownsShop(vs.id)?(vd.n+' · عندك الشخصية دي'):(vd.n+' · '+vd.p.toLocaleString('en')+' عملة · معاك '+getCoins().toLocaleString('en')+' · اشتريها من المتجر')}
   else if(S.flashUntil>now)txt=S.flash;
   else if(!S.portalOpen&&portal&&Math.hypot(portal.x-hero.position.x,portal.z-hero.position.z)<7)txt='البوابة مقفولة. حلّ كل الأجهزة الأول.';
@@ -2435,6 +2597,7 @@ function drawMap(ts){
   }
   for(i=0;i<terminals.length;i++){var t=terminals[i];mark(t.x,t.z,t.solved?'#3ddc97':'#35e0ff',4.5,false)}
   if(portal)mark(portal.x,portal.z,S.portalOpen?'#3ddc97':'#8da0c4',5.5,true);
+  if(GUIDE.g)mark(GUIDE.x,GUIDE.z,'#ffb02e',3.5,false);
   for(i=0;i<vipStatues.length;i++)mark(vipStatues[i].x,vipStatues[i].z,'#ffd700',4,true);
   Object.keys(REM).forEach(function(k){var m=REM[k];if(m.g&&m.g.visible)mark(m.g.position.x,m.g.position.z,'#c07bff',3,false)});
   mmX.restore();
@@ -2442,6 +2605,7 @@ function drawMap(ts){
   
 }
 function animateWorld(dt,t){
+  birdTick(dt,t);guideTick(dt,t);
   var u=hero.userData,sw=Math.sin(S.walkT*10)*.9*S.amp;
   u.armL.rotation.x=sw;u.armR.rotation.x=-sw;u.legL.rotation.x=-sw;u.legR.rotation.x=sw;
   hero.position.y=Math.abs(Math.sin(S.walkT*10))*.07*S.amp;
